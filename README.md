@@ -2,9 +2,9 @@
 
 A **full-duplex voice AI assistant** you can **interrupt mid-sentence** — push-to-talk or barge-in, from your phone, over a VPN (Tailscale).
 
-**Local by design:** Whisper for speech recognition, Piper or Kokoro for text-to-speech, and an LLM bridge you can point at any provider. Your voice never leaves your machine.
+**Local by design:** Whisper for speech recognition, Piper or Kokoro for text-to-speech, and an LLM bridge you can point at any provider. Your audio never leaves your machine — the transcript does, because it is what the LLM receives.
 
-*Keywords: voice assistant, voice chat, conversational AI, barge-in, full-duplex audio, push-to-talk, realtime voice, interrupt, speech recognition, text-to-speech, Whisper, Piper, Kokoro, self-hosted, local-first, private, VPN, Tailscale, FastAPI, Python, iPhone.*
+*Keywords: voice assistant, voice chat, conversational AI, barge-in, full-duplex audio, push-to-talk, realtime voice, interrupt, speech recognition, text-to-speech, Whisper, Piper, Kokoro, self-hosted, local-first, VPN-only bridge, Tailscale, FastAPI, Python, iPhone.*
 
 <p align="center">
   <img src="docs/social-preview.jpg" alt="ai_agent_chat — social preview" width="600">
@@ -19,10 +19,16 @@ A private, mobile-first voice agent. Talk to your LLM the way you'd
 talk to a person: push to talk, or go fully duplex and interrupt it
 mid-sentence.
 
-Runs entirely on your own hardware. Your voice never leaves the
-machine — STT, the LLM bridge, and TTS are all local. The only thing
-that needs to be reachable is the bridge itself, and the recommended
-way to reach it from your phone is a VPN (Tailscale, WireGuard, etc.).
+Runs entirely on your own hardware. Your audio never leaves the
+machine — STT and TTS are both local. The transcript is what reaches the
+LLM provider, along with the conversation so far and any memory context
+you have configured. The only other thing that needs to be reachable is
+the bridge itself, and the recommended way to reach it from your phone
+is a VPN (Tailscale, WireGuard, etc.).
+
+See [SECURITY.md](SECURITY.md) for the full data flow and
+[FAQ.md](FAQ.md#does-my-audio-leave-the-machine) for what exactly is
+sent.
 
 <p align="center">
   <img src="docs/screenshots/main-screen.jpg" width="260" alt="The ai_agent_chat interface on a phone: a dark header with the logo and app name, a Push to talk / Duplex toggle, a large blue talk button, and a transcript area below.">
@@ -48,6 +54,12 @@ point of a conversation.
 - **Local by default.** Whisper for STT, Piper or Kokoro for TTS. The
   LLM is the only thing that leaves the machine, and that's
   configurable.
+- **The default brain is remote.** `brain.py` calls an
+  Anthropic-compatible endpoint — by default `api.minimax.io` with
+  `MINIMAX-M3`. Your transcript, the conversation so far, your system
+  prompt, and any memory context are sent there, and the provider's
+  retention policy applies. Point `BRAIN_API_URL` and `BRAIN_MODEL` at
+  a self-hosted model if you need the whole path to stay local.
 
 ## Requirements
 
