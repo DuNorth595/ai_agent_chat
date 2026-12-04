@@ -14,6 +14,7 @@ A **full-duplex voice AI assistant** you can **interrupt mid-sentence** — push
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.100+-009688.svg)](https://fastapi.tiangolo.com/)
 [![SPDX: REUSE](https://img.shields.io/badge/SPDX-REUSE--compliant-brightgreen)](https://reuse.software/)
+[![CI](https://github.com/DuNorth595/ai_agent_chat/actions/workflows/ci.yml/badge.svg)](https://github.com/DuNorth595/ai_agent_chat/actions/workflows/ci.yml)
 
 A private, mobile-first voice agent. Talk to your LLM the way you'd
 talk to a person: push to talk, or go fully duplex and interrupt it

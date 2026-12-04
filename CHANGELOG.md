@@ -4,6 +4,48 @@ All notable changes to **ai_agent_chat** are documented here. Format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); dates
 are ISO 8601.
 
+## [Unreleased]
+
+### Added
+- **CI** (`.github/workflows/ci.yml`) — the test suite runs on Python
+  3.11, 3.12 and 3.13; the app is checked for import and for serving
+  `/api/health`; Ruff lints the tree; `reuse lint` checks the licence
+  metadata; and the version in the code is checked against the
+  changelog and `pyproject.toml`.
+- **`pyproject.toml`** — project metadata, the dependency set, and the
+  Ruff/pytest configuration. Deliberately not a distribution: the
+  modules import each other by bare name, so making a wheel would mean
+  restructuring the tree.
+
+### Fixed
+- **`python-multipart` was missing from the dependency list.** FastAPI
+  needs it for the `/api/listen` route, and without it the app raised
+  `RuntimeError` at import time — so a clean install could not start
+  the bridge at all.
+- **`/api/health` returned 500 when Kokoro was not installed.** It
+  dereferenced `kokoro_tts` unconditionally, but that module is `None`
+  when the optional import fails. It now reports the TTS chain that is
+  actually in play.
+- **`_whisper_reachable()` always returned `False`.** It called
+  `requests.get()` but never imported `requests`; the broad
+  `except Exception` swallowed the `NameError`.
+- **The test suite could not run under pytest at all.** Seven test files
+  call `asyncio.run(main())` at module level, and `require_piper()`
+  skipped by calling `sys.exit(0)` — a `SystemExit` during collection is
+  an `INTERNALERROR`, not a skip, so pytest aborted the whole run. It now
+  raises `pytest.skip` under pytest and still exits 0 standalone.
+- **`kokoro` is now optional on Python 3.13.** Every published release
+  requires Python <3.13, so the requirement could not be installed
+  there. It carries an environment marker and is skipped on 3.13.
+
+### Changed
+- **The README no longer claims the voice never leaves the machine.**
+  The audio genuinely stays local (STT posts to `127.0.0.1`, TTS runs
+  as a local subprocess), but the transcript is sent to the LLM
+  provider — by default `api.minimax.io` with `MINIMAX-M3`. The README
+  now says which half is local and which is remote, and links to
+  `SECURITY.md` and `FAQ.md` for the full data flow.
+
 ## [0.11.0] — 2026-10-27
 
 ### Added
