@@ -51,6 +51,8 @@ except Exception as _kokoro_err:
     logging.getLogger("agent_voice_ai").warning("kokoro_tts unavailable: %s — fallback chain disabled", _kokoro_err)
 import piper_tts
 import whisper_stt
+import re as _re
+import requests  # used by _whisper_reachable()
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, Response
@@ -2529,8 +2531,6 @@ async def chat(payload: dict):
 # fire Piper per-sentence so the first WAV chunk can ship back to the client
 # while the brain is still composing later ones.
 
-import re as _re
-
 _SENT_END = _re.compile(r"(?<=[.!?])\s+(?=[A-Z\"'])|(?<=[.!?])$")
 _SENT_FLOOR = 12   # don't fire Piper on a sentence shorter than this (chars)
 _SENT_CEIL = 180   # hard cap — Piper quality drops on very long inputs
@@ -4055,11 +4055,12 @@ async def ws_endpoint(websocket: WebSocket):
                         # whisper.cpp server rejects non-WAV (HTTP 400). The
                         # browser sends webm/opus from MediaRecorder, so we
                         # transcode to 16k mono PCM/WAV with ffmpeg first.
-                        import subprocess, tempfile
+                        import subprocess
+                        import tempfile
                         wav_bytes = blob
                         if "wav" not in audio_mime.lower():
                             with tempfile.NamedTemporaryFile(
-                                suffix="\.webm", delete=False
+                                suffix=r"\.webm", delete=False
                             ) as tf_in, tempfile.NamedTemporaryFile(
                                 suffix=".wav", delete=False
                             ) as tf_out:
@@ -4171,7 +4172,7 @@ async def ws_endpoint(websocket: WebSocket):
                 full = await _stream_brain_to_sentences(
                     user_text, sid, on_sentence, barge_state=barge_state,
                 )
-  
+
                 # v0.10 — if the user interrupted, capture the rest of what
                 # they said and run it as the next turn. This is the duplex
                 # loop: interrupt → keep talking → Sam answers.

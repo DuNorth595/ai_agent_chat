@@ -1,0 +1,121 @@
+# SPDX-FileCopyrightText: 2026 Justin Douglas
+# SPDX-License-Identifier: MIT
+#
+# Project metadata and the dependency set for the bridge.
+#
+# This is NOT a distribution. The modules at the repository root import
+# each other by bare name (`import brain`, `import whisper_stt`), so
+# making them a wheel would mean moving them into a package directory
+# and rewriting every import -- a change with no benefit for a
+# self-hosted app that people clone and run. So this file declares the
+# metadata, pins the dependency ranges, and configures the tools; the
+# wheel target is deliberately absent.
+#
+# `pip install -r requirements.txt` still installs the same
+# dependencies. This file is the single place that says what the
+# project is, which version it is, and what the tools are configured to.
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ai_agent_chat"
+version = "0.11.0"
+description = "A self-hosted, full-duplex voice assistant bridge with barge-in"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+authors = [{name = "S_DevLabs", email = "S_DevLabs@outlook.com"}]
+keywords = [
+    "voice-assistant",
+    "barge-in",
+    "full-duplex",
+    "speech-recognition",
+    "text-to-speech",
+    "whisper",
+    "piper",
+    "kokoro",
+    "self-hosted",
+    "tailscale",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Web Environment",
+    "Framework :: FastAPI",
+    "Intended Audience :: End Users/Desktop",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: MacOS :: MacOS X",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Multimedia :: Sound/Audio :: Speech",
+]
+
+# The runtime dependency set. Kept in step with requirements.txt, which
+# stays the file the README tells people to install from.
+dependencies = [
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.27",
+    # Required by FastAPI for the /api/listen route, which takes form
+    # fields. Without it the app cannot even be imported.
+    "python-multipart>=0.0.9",
+    "httpx>=0.27",
+    "kokoro>=0.9",
+    "soundfile>=0.12",
+    "numpy>=1.26",
+    "requests>=2.31",
+]
+
+[project.optional-dependencies]
+# `pip install -e .[dev]` -- the test runner and the linter.
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.23",
+    "ruff>=0.6",
+]
+
+[project.urls]
+Homepage = "https://github.com/DuNorth595/ai_agent_chat"
+Issues = "https://github.com/DuNorth595/ai_agent_chat/issues"
+Changelog = "https://github.com/DuNorth595/ai_agent_chat/blob/main/CHANGELOG.md"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# The speech tests skip themselves when Piper is not installed, so the
+# suite has to be allowed to report skips rather than treating them as
+# failures. The `asyncio_default_fixture_loop_scope` is pinned so
+# pytest-asyncio does not warn on every run and eventually change the
+# default under us.
+asyncio_default_fixture_loop_scope = "function"
+filterwarnings = [
+    "ignore::DeprecationWarning:tests/test_iphone_layout.py",
+]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+exclude = [".venv", ".venv-iris", "build", "dist"]
+
+[tool.ruff.lint]
+# E/W: pycodestyle. F: pyflakes -- F821 (undefined name) is the one
+# that matters here: it catches a name used but never imported, which
+# a broad `except Exception` then silently swallows.
+#
+# NOT selected, and why:
+#   F401 (unused import) -- the test files import os, struct, wave and
+#     subprocess for the standalone-script path (`python tests/test_x.py`),
+#     where they are used; under pytest those lines never run. Cleaning
+#     them up is a separate job from adding CI.
+#   F841 (unused local) -- several are placeholders for planned work
+#     (`non_text_events` collects brain events that are not relayed yet).
+#   I001 (import sorting) -- the import blocks are deliberate: the
+#     optional kokoro_tts import sits inside a try/except, and dotenv
+#     is loaded before the app modules read the environment.
+select = ["E4", "E7", "E9", "F821", "W292", "W293", "W605"]
+
+[tool.ruff.lint.per-file-ignores]
+# The test files are standalone scripts as well as pytest modules.
+"tests/*" = ["E402", "F401"]
+

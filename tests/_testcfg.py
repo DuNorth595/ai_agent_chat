@@ -23,6 +23,14 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 
+# Are we running under pytest? Several test files in this directory are
+# standalone scripts that also get collected by pytest, and the two
+# paths need different behaviour for "skip because Piper is missing".
+# Detected by the presence of the pytest module in sys.modules while
+# pytest is running this file -- PYTEST_CURRENT_TEST is only set once
+# a test has started, so it cannot be used during collection.
+_UNDER_PYTEST = "pytest" in sys.modules
+
 # --- Piper executable -------------------------------------------------
 _piper_env = os.environ.get("AVA_TEST_PIPER", "").strip()
 PIPER = _piper_env or ""
@@ -142,8 +150,23 @@ def synth(phrase: str, path: str):
 
 
 def require_piper() -> None:
-    """Exit cleanly (not an error) when Piper is unavailable."""
+    """Exit cleanly (not an error) when Piper is unavailable.
+
+    Two callers, two correct behaviours:
+
+    - Standalone (`python tests/test_barge_ab.py`): exit 0. The script
+      prints a SKIP notice and stops; a non-zero exit would look like a
+      failure to whatever runs it.
+    - Under pytest: raise `pytest.skip`. A `sys.exit()` during COLLECTION
+      is an INTERNALERROR, not a skip -- pytest aborts the whole run
+      instead of marking one test skipped. Several of these test files
+      call `asyncio.run(main())` at module level, so their `main()` (and
+      therefore `require_piper()`) runs during collection.
+    """
     if not HAVE_PIPER:
         print("  SKIP: Piper not found. Set AVA_TEST_PIPER and")
         print("        AVA_TEST_PIPER_MODEL to run the speech tests.")
+        if _UNDER_PYTEST:
+            import pytest
+            pytest.skip("Piper not available", allow_module_level=True)
         sys.exit(0)

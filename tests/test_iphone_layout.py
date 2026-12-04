@@ -320,7 +320,7 @@ def main():
             # AND make the layout viewport taller than the visible
             # area, exactly as iOS does.
             await sess("Runtime.evaluate", {
-                "expression": """
+                "expression": r"""
                 (() => {
                   const vv = window.visualViewport;
                   const KEYBOARD = 336;
@@ -380,7 +380,7 @@ def main():
             await asyncio.sleep(2.0)
 
             watcher = await sess("Runtime.evaluate", {
-                "expression": """
+                "expression": r"""
                 (() => {
                   const ids = {
                     header: '.header',
@@ -462,7 +462,7 @@ def main():
 
             # Type into the real input and click the real button.
             await sess("Runtime.evaluate", {
-                "expression": """
+                "expression": r"""
                 (() => {
                   const inp = document.getElementById('text-input');
                   inp.focus();
@@ -474,7 +474,7 @@ def main():
             })
             await asyncio.sleep(0.4)
             await sess("Runtime.evaluate", {
-                "expression": """
+                "expression": r"""
                 (() => {
                   document.getElementById('send-btn').click();
                   return 'clicked';
@@ -489,7 +489,7 @@ def main():
             while time.time() < deadline_send:
                 await asyncio.sleep(0.5)
                 done_check = await sess("Runtime.evaluate", {
-                    "expression": """
+                    "expression": r"""
                     (() => {
                       const t = document.querySelectorAll('.turn.sam');
                       return t.length;
@@ -504,7 +504,7 @@ def main():
 
             # Stop watching and pull the frames.
             frames = await sess("Runtime.evaluate", {
-                "expression": """
+                "expression": r"""
                 (() => {
                   window.__watching = false;
                   return JSON.stringify(window.__snaps || []);
@@ -559,7 +559,7 @@ def main():
             # one of its children gets taller, the whole header does,
             # and everything below it moves down with it.
             kid = await sess("Runtime.evaluate", {
-                "expression": """
+                "expression": r"""
                 (() => {
                   const h = document.querySelector('.header');
                   const out = [];
@@ -601,7 +601,7 @@ def main():
             await asyncio.sleep(1.5)
 
             armed = await sess("Runtime.evaluate", {
-                "expression": """
+                "expression": r"""
                 (() => JSON.stringify({
                   armed: typeof window.__lwMark === 'function',
                 }))()
@@ -617,7 +617,7 @@ def main():
             # Capture what the watcher REPORTS. The watcher posts
             # through dbg(), so stub that and read the lines.
             await sess("Runtime.evaluate", {
-                "expression": """
+                "expression": r"""
                 (() => {
                   window.__reported = [];
                   const orig = window.dbg;
@@ -636,7 +636,7 @@ def main():
 
             # Move something and confirm the watcher notices.
             detected = await sess("Runtime.evaluate", {
-                "expression": """
+                "expression": r"""
                 (async () => {
                   const before = document.querySelector('#orb-label')
                     .getBoundingClientRect().top;
@@ -723,7 +723,7 @@ def main():
             await asyncio.sleep(1.5)
 
             kb = await sess("Runtime.evaluate", {
-                "expression": """
+                "expression": r"""
                 (async () => {
                   const vv = window.visualViewport;
                   const KEYBOARD = 336;
@@ -807,7 +807,7 @@ def main():
             await asyncio.sleep(1.5)
 
             flick = await sess("Runtime.evaluate", {
-                "expression": """
+                "expression": r"""
                 (async () => {
                   const tr = document.getElementById('transcript');
                   const empty = tr.querySelector('.empty');
@@ -874,7 +874,7 @@ def main():
             # while the content grew past the box, so the user cannot
             # read the latest message.
             box = await sess("Runtime.evaluate", {
-                "expression": """
+                "expression": r"""
                 (() => {
                   const tr = document.getElementById('transcript');
                   const cs = getComputedStyle(tr);
@@ -923,7 +923,7 @@ def main():
                 await sess("Page.reload", {"ignoreCache": True})
                 await asyncio.sleep(0.8)
                 bal = await sess("Runtime.evaluate", {
-                    "expression": """
+                    "expression": r"""
                     (() => {
                       const orb = document.querySelector('.orb')
                         .getBoundingClientRect();
@@ -974,7 +974,7 @@ def main():
 
             async def snapshot():
                 r = await sess("Runtime.evaluate", {
-                    "expression": """
+                    "expression": r"""
                     (() => {
                       const t = document.getElementById('mode-toggle');
                       const h = document.querySelector('.header');
@@ -1001,7 +1001,7 @@ def main():
 
             # Simulate exactly what the Send button does.
             await sess("Runtime.evaluate", {
-                "expression": """
+                "expression": r"""
                 (() => {
                   const tr = document.getElementById('transcript');
                   const empty = tr.querySelector('.empty');
@@ -1076,7 +1076,7 @@ def main():
             await asyncio.sleep(1.2)
 
             anim = await sess("Runtime.evaluate", {
-                "expression": """
+                "expression": r"""
                 (() => {
                   const orb = document.querySelector('.orb');
                   const cs = getComputedStyle(orb);
@@ -1113,7 +1113,7 @@ def main():
             # input would be at y~780 -- under the keyboard. That is
             # the bug being fixed.
             geom = await sess("Runtime.evaluate", {
-                "expression": """
+                "expression": r"""
                 (() => {
                   const st = getComputedStyle(document.body);
                   const inp = document.getElementById('text-input');
@@ -1148,7 +1148,7 @@ def main():
                   f"{'OK ' if input_above_kbd else 'BAD'}")
 
             after = await sess("Runtime.evaluate", {
-                "expression": """
+                "expression": r"""
                 (() => {
                   const t = document.getElementById('mode-toggle');
                   const b = t.getBoundingClientRect();
@@ -1226,7 +1226,7 @@ def main():
                 # the input box disappeared only after a few back and
                 # forth turns, and this is the condition that exposed it.
                 await sess("Runtime.evaluate", {
-                    "expression": """
+                    "expression": r"""
                     (() => {
                       const tr = document.getElementById('transcript');
                       const empty = tr.querySelector('.empty');
@@ -1251,7 +1251,7 @@ def main():
                 # distorted one, and a "shape that spins" complaint is
                 # only fully answered by seeing the rotation.
                 spin = await sess("Runtime.evaluate", {
-                    "expression": """
+                    "expression": r"""
                     (async () => {
                       const orb = document.querySelector('.orb');
                       if (!orb) return JSON.stringify({ok: false});

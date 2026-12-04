@@ -5,6 +5,12 @@
 fastapi>=0.110
 uvicorn[standard]>=0.27
 
+# Required by FastAPI for the /api/listen route, which takes form
+# fields (session_id). Without it the app raises RuntimeError at import
+# time -- "Form data requires python-multipart to be installed" -- so
+# the bridge will not start at all.
+python-multipart>=0.0.9
+
 # Anthropic SDK (used directly + via fetch)
 # brain.py uses httpx + raw streaming; no SDK required, but listed for reference
 httpx>=0.27

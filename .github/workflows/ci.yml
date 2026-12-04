@@ -1,0 +1,176 @@
+# SPDX-FileCopyrightText: 2026 Justin Douglas
+# SPDX-License-Identifier: MIT
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+# Cancel in-progress runs on the same branch when a new push lands.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: test (py${{ matrix.python-version }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      # The bridge is a FastAPI app that imports its STT, TTS, and brain
+      # modules at startup. If any of those imports break, the app does
+      # not start at all -- so the import is checked before the suite
+      # runs, because a collection error would otherwise hide behind a
+      # skip.
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Check the app imports
+        run: python -c "import agent_voice_ai; print(agent_voice_ai.APP_VERSION)"
+
+      # The suite runs without Piper installed. The tests that synthesize
+      # speech skip themselves (pytest.skip, not sys.exit) when it is
+      # absent, so the rest of the suite still gives a real signal. A
+      # Piper-dependent failure would only be caught on a machine that
+      # has it, which is why the skip is explicit rather than silent.
+      - name: Run the test suite
+        run: python -m pytest tests/ -q --tb=short
+
+      # The tests that speak to the bridge do so over the network, so
+      # they need the app reachable. This checks the health endpoint
+      # comes up and reports the version the app is actually running.
+      #
+      # AVA_PORT is set to a free port so the check cannot collide with
+      # anything else on the runner -- and so it never binds the default
+      # 8770 and fails on a machine that already has the bridge running.
+      - name: Check the app serves its health endpoint
+        run: |
+          python - <<'PY'
+          import os, socket, subprocess, sys, time, urllib.request
+
+          # Ask the OS for a free port, then close it and use it. There
+          # is a small race window, but nothing else on a CI runner is
+          # competing for a port the kernel just handed out.
+          s = socket.socket()
+          s.bind(("127.0.0.1", 0))
+          port = s.getsockname()[1]
+          s.close()
+
+          env = dict(os.environ, AVA_PORT=str(port), AVA_HOST="127.0.0.1")
+          p = subprocess.Popen([sys.executable, "agent_voice_ai.py"],
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                               env=env, text=True)
+          try:
+              deadline = time.time() + 40
+              while time.time() < deadline:
+                  if p.poll() is not None:
+                      print("the app exited with", p.returncode, file=sys.stderr)
+                      print(p.stdout.read()[-2000:], file=sys.stderr)
+                      sys.exit(1)
+                  try:
+                      r = urllib.request.urlopen(
+                          f"http://127.0.0.1:{port}/api/health", timeout=2)
+                      print("health:", r.read().decode()[:200])
+                      sys.exit(0)
+                  except Exception:
+                      time.sleep(0.4)
+              print("the app never answered /api/health", file=sys.stderr)
+              sys.exit(1)
+          finally:
+              p.terminate()
+              try:
+                  p.wait(timeout=10)
+              except subprocess.TimeoutExpired:
+                  p.kill()
+          PY
+
+      # The lint gate. The rule set is deliberately narrow -- see the
+      # [tool.ruff.lint] comment in pyproject.toml for what is excluded
+      # and why. F821 (undefined name) is the one that earns its place:
+      # it catches a name that is used but never imported, which a broad
+      # `except Exception` then silently swallows.
+      - name: Lint
+        run: |
+          python -m pip install ruff
+          ruff check .
+
+  metadata:
+    name: repo metadata
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      # The repository ships its own licence metadata. reuse lint checks
+      # that every file carries an SPDX header or is covered by a
+      # .reuse/dep5 entry.
+      - name: Check the SPDX and REUSE metadata
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install reuse
+          reuse lint
+
+      # The version is declared in two places that can drift apart: the
+      # APP_VERSION default in agent_voice_ai.py and the newest CHANGELOG
+      # heading. A mismatch means the bridge serves a version number that
+      # is not the one the changelog describes.
+      - name: Check the version matches the changelog
+        run: |
+          python - <<'PY'
+          import re, pathlib, sys
+          src = pathlib.Path("agent_voice_ai.py").read_text()
+          code = re.search(r'AVA_VERSION",\s*"([0-9][^"]*)"', src)
+          log = pathlib.Path("CHANGELOG.md").read_text()
+          head = re.search(r"^## \[([0-9][^\]]*)\]", log, re.M)
+          if not code or not head:
+              print("could not read both versions", file=sys.stderr)
+              sys.exit(1)
+          if code.group(1) != head.group(1):
+              print(f"version mismatch: code says {code.group(1)}, "
+                    f"CHANGELOG says {head.group(1)}", file=sys.stderr)
+              sys.exit(1)
+          print(f"version OK: {code.group(1)}")
+          PY
+
+      # pyproject.toml declares the project metadata. If it is present,
+      # it has to agree with the version in the code, or `pip install .`
+      # produces a distribution that lies about its own version.
+      - name: Check pyproject agrees with the code version
+        if: hashFiles('pyproject.toml') != ''
+        run: |
+          python - <<'PY'
+          import re, pathlib, sys
+          src = pathlib.Path("agent_voice_ai.py").read_text()
+          code = re.search(r'AVA_VERSION",\s*"([0-9][^"]*)"', src).group(1)
+          pp = pathlib.Path("pyproject.toml").read_text()
+          m = re.search(r'^version\s*=\s*"([^"]+)"', pp, re.M)
+          if not m:
+              print("pyproject.toml has no version field", file=sys.stderr)
+              sys.exit(1)
+          if m.group(1) != code:
+              print(f"version mismatch: pyproject says {m.group(1)}, "
+                    f"code says {code}", file=sys.stderr)
+              sys.exit(1)
+          print(f"pyproject version OK: {m.group(1)}")
+          PY
