@@ -27,11 +27,24 @@ Run:
     .venv-iris/bin/python tests/test_brain_retry.py
 """
 
+import os
 import sys
 import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+# brain.get_api_key() raises when no key is configured, and
+# brain.stream_reply calls it before the stubbed HTTP layer is reached.
+# These tests exercise the RETRY path, not authentication, so a dummy
+# key is set here -- before brain is imported, so it is in the
+# environment brain reads.
+#
+# This is set unconditionally rather than conditionally, so the test
+# behaves the same on a developer machine (which may have a real key in
+# .env) and on a CI runner (which has none). The stub replaces the
+# HTTP call entirely, so the value is never sent anywhere.
+os.environ.setdefault("BRAIN_API_KEY", "test-dummy-key-not-used")
 
 FAILURES = []
 

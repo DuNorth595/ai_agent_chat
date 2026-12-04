@@ -18,8 +18,18 @@ httpx>=0.27
 # TTS providers
 # piper_tts.py: invokes the piper CLI (separate install — see README)
 # kokoro_tts.py:
-kokoro>=0.9              # KPipeline
-soundfile>=0.12          # WAV I/O for kokoro
+#
+# kokoro is an OPTIONAL fallback TTS. agent_voice_ai.py imports it inside
+# a try/except and falls back to Piper when it is unavailable, and
+# kokoro>=0.8 requires Python <3.13 -- so on 3.13 there is no installable
+# release. Making it a hard requirement would break the install on 3.13
+# for a provider the app does not need.
+#
+# The marker below is meaningful to pip: an environment marker is
+# evaluated against the running interpreter, so on Python 3.13 this line
+# is simply not installed and the install still succeeds.
+kokoro>=0.9; python_version < "3.13"   # KPipeline
+soundfile>=0.12                       # WAV I/O for kokoro
 
 # STT
 # whisper_stt.py talks to a whisper.cpp HTTP server (separate install — see README)

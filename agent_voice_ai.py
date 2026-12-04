@@ -3006,7 +3006,16 @@ async def health():
             "life_memory_dir": memory.LONG_TERM_MEMORY_DIR.exists(),
             "sessions_on_disk": memory.session_count(),
         },
-        "tts_chain": f"kokoro ({kokoro_tts._resolve_voice()}) primary, piper fallback",
+        # kokoro is optional -- it may not be installed at all (every
+        # published kokoro release requires Python <3.13). Report the
+        # chain that is actually in play rather than dereferencing
+        # kokoro_tts when it is None, which would make this endpoint
+        # return 500 on a bridge that is otherwise healthy.
+        "tts_chain": (
+            f"kokoro ({kokoro_tts._resolve_voice()}) primary, piper fallback"
+            if _KOKORO_OK and kokoro_tts is not None
+            else "piper primary, kokoro unavailable"
+        ),
         "stt": "whisper.cpp on 127.0.0.1:8178",
         # Which build this is: "prod" or "dev".
         "channel": APP_CHANNEL,
